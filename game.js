@@ -9,9 +9,8 @@
   const AI_DELAY_MS = 350;
   const WIN_MODAL_DELAY_MS = 540;
   const DRAW_MODAL_DELAY_MS = 300;
-  const BRIDGE_INIT_TIMEOUT_MS = 4000;
   const INTERSTITIAL_INTERVAL = 1;
-  const STAT_KEYS = ["neon_xo_wins_x", "neon_xo_wins_o", "neon_xo_draws"];
+  const STAT_KEYS = ["neon_xo_wins_x", "neon_xo_wins_o", "neon_xo_draws", "neon_xo_difficulty"];
   const SVG_NS = "http://www.w3.org/2000/svg";
 
   // Exact SVG coordinates matching 3x3 CSS Grid with 4% gap inside viewBox="0 0 300 300"
@@ -91,71 +90,88 @@
     isPlatformPaused: false,
   };
 
-  // ==================== Persistent Storage (Bridge + localStorage Fallback) ====================
+  // ==================== Persistent Storage (Sequential Bridge + localStorage Fallback) ====================
+  let storageQueue = Promise.resolve();
+
+  function enqueueStorageTask(taskFn) {
+    storageQueue = storageQueue.then(taskFn, taskFn);
+    return storageQueue;
+  }
+
   function parseScoreValue(raw) {
     const parsed = parseInt(raw, 10);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
   }
 
+  function parseDifficultyValue(raw) {
+    return raw === "easy" || raw === "medium" || raw === "hard" ? raw : null;
+  }
+
   function loadLocalStats() {
     try {
-      if (!window.localStorage) return { X: 0, O: 0, draws: 0 };
+      if (!window.localStorage) return { X: 0, O: 0, draws: 0, difficulty: null };
       return {
         X: parseScoreValue(window.localStorage.getItem(STAT_KEYS[0])),
         O: parseScoreValue(window.localStorage.getItem(STAT_KEYS[1])),
         draws: parseScoreValue(window.localStorage.getItem(STAT_KEYS[2])),
+        difficulty: parseDifficultyValue(window.localStorage.getItem(STAT_KEYS[3])),
       };
     } catch (_) {
-      return { X: 0, O: 0, draws: 0 };
+      return { X: 0, O: 0, draws: 0, difficulty: null };
     }
   }
 
-  function saveLocalStats(scores) {
+  function saveLocalStats(scores, difficulty) {
     try {
       if (!window.localStorage) return;
       window.localStorage.setItem(STAT_KEYS[0], String(scores.X));
       window.localStorage.setItem(STAT_KEYS[1], String(scores.O));
       window.localStorage.setItem(STAT_KEYS[2], String(scores.draws));
+      window.localStorage.setItem(STAT_KEYS[3], String(difficulty));
     } catch (_) {
       // Ignore storage errors in private/restricted environments
     }
   }
 
   function loadPersistentStats() {
-    const bridge = window.bridge;
-    if (bridgeState.initialized && bridge && bridge.storage && typeof bridge.storage.get === "function") {
-      try {
-        return Promise.resolve(bridge.storage.get(STAT_KEYS))
-          .then((data) => {
-            if (!Array.isArray(data)) return loadLocalStats();
-            return {
-              X: parseScoreValue(data[0]),
-              O: parseScoreValue(data[1]),
-              draws: parseScoreValue(data[2]),
-            };
-          })
-          .catch(() => loadLocalStats());
-      } catch (_) {
-        return Promise.resolve(loadLocalStats());
+    return enqueueStorageTask(async () => {
+      const bridge = window.bridge;
+      if (bridgeState.initialized && bridge && bridge.storage && typeof bridge.storage.get === "function") {
+        try {
+          const data = await bridge.storage.get(STAT_KEYS);
+          if (!Array.isArray(data)) return loadLocalStats();
+          return {
+            X: parseScoreValue(data[0]),
+            O: parseScoreValue(data[1]),
+            draws: parseScoreValue(data[2]),
+            difficulty: parseDifficultyValue(data[3]),
+          };
+        } catch (_) {
+          return loadLocalStats();
+        }
       }
-    }
-    return Promise.resolve(loadLocalStats());
+      return loadLocalStats();
+    });
   }
 
   function savePersistentStats() {
-    const bridge = window.bridge;
-    const values = [state.scores.X, state.scores.O, state.scores.draws];
+    const snapshotScores = { X: state.scores.X, O: state.scores.O, draws: state.scores.draws };
+    const snapshotDifficulty = state.difficulty;
+    const values = [snapshotScores.X, snapshotScores.O, snapshotScores.draws, snapshotDifficulty];
 
-    if (bridgeState.initialized && bridge && bridge.storage && typeof bridge.storage.set === "function") {
-      try {
-        Promise.resolve(bridge.storage.set(STAT_KEYS, values)).catch(() => saveLocalStats(state.scores));
-      } catch (_) {
-        saveLocalStats(state.scores);
+    return enqueueStorageTask(async () => {
+      const bridge = window.bridge;
+      if (bridgeState.initialized && bridge && bridge.storage && typeof bridge.storage.set === "function") {
+        try {
+          await bridge.storage.set(STAT_KEYS, values);
+          return;
+        } catch (_) {
+          saveLocalStats(snapshotScores, snapshotDifficulty);
+          return;
+        }
       }
-      return;
-    }
-
-    saveLocalStats(state.scores);
+      saveLocalStats(snapshotScores, snapshotDifficulty);
+    });
   }
 
   function applyLoadedStats(loaded) {
@@ -167,7 +183,10 @@
       state.scores.draws += loaded.draws;
       savePersistentStats();
     } else {
-      state.scores = loaded;
+      state.scores = { X: loaded.X, O: loaded.O, draws: loaded.draws };
+      if (loaded.difficulty) {
+        updateDifficultyPills(loaded.difficulty);
+      }
     }
     updateScoreboardUI();
   }
@@ -308,53 +327,37 @@
     });
   }
 
-  function initBridge() {
+  async function initBridge() {
     const bridge = window.bridge;
     if (!bridge || typeof bridge.initialize !== "function") {
       applyLoadedStats(loadLocalStats());
       return;
     }
 
-    let settled = false;
-    const timeoutId = setTimeout(() => {
-      if (settled) return;
-      settled = true;
+    try {
+      await bridge.initialize({ configFilePath: "./playgama-bridge-config.json" });
+      bridgeState.initialized = true;
+      subscribeBridgePlatformEvents();
+      subscribeBridgeAdEvents();
+
+      const stats = await loadPersistentStats();
+      applyLoadedStats(stats);
+
+      // Fire game_ready once the initial UI is painted (with timeout fallback if tab is hidden)
+      const signalReady = () => {
+        if (typeof requestAnimationFrame === "function" && !document.hidden) {
+          requestAnimationFrame(() => sendGameReady());
+        }
+        setTimeout(() => sendGameReady(), 50);
+      };
+      if (document.readyState === "complete") {
+        signalReady();
+      } else {
+        window.addEventListener("load", signalReady, { once: true });
+      }
+    } catch (_) {
       applyLoadedStats(loadLocalStats());
-    }, BRIDGE_INIT_TIMEOUT_MS);
-
-    Promise.resolve()
-      .then(() => bridge.initialize({ configFilePath: "./playgama-bridge-config.json" }))
-      .then(() => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeoutId);
-
-        bridgeState.initialized = true;
-        subscribeBridgePlatformEvents();
-        subscribeBridgeAdEvents();
-
-        return loadPersistentStats().then((stats) => {
-          applyLoadedStats(stats);
-          // Fire game_ready once the initial UI is painted (with timeout fallback if tab is hidden)
-          const signalReady = () => {
-            if (typeof requestAnimationFrame === "function" && !document.hidden) {
-              requestAnimationFrame(() => sendGameReady());
-            }
-            setTimeout(() => sendGameReady(), 50);
-          };
-          if (document.readyState === "complete") {
-            signalReady();
-          } else {
-            window.addEventListener("load", signalReady, { once: true });
-          }
-        });
-      })
-      .catch(() => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeoutId);
-        applyLoadedStats(loadLocalStats());
-      });
+    }
   }
 
   // ==================== SVG Mark Factory ====================
@@ -559,10 +562,10 @@
       dom.modalSymbol.classList.add(winner === "X" ? "modal-symbol--x" : "modal-symbol--o");
 
       if (state.mode === "1p") {
-        dom.modalBadge.textContent = isAiWin ? "DEFEAT" : "VICTORY";
+        dom.modalBadge.textContent = isAiWin ? "AI VICTORY" : "VICTORY";
         dom.modalTitle.textContent = isAiWin ? "AI Wins!" : "You Win!";
         dom.modalSubtitle.textContent = isAiWin
-          ? `The ${state.difficulty.toUpperCase()} AI outplayed you this round.`
+          ? `The ${state.difficulty.toUpperCase()} AI won this round.`
           : "Clean 3-in-a-row victory!";
       } else {
         dom.modalBadge.textContent = "VICTORY";
@@ -607,6 +610,7 @@
     dom.gameScreen.hidden = false;
     dom.gameScreen.classList.add("screen--active");
 
+    savePersistentStats();
     startNewRound();
   }
 
@@ -684,6 +688,7 @@
 
     state.currentPlayer = player === "X" ? "O" : "X";
     updateTurnUI();
+    savePersistentStats();
 
     if (state.mode === "1p" && state.currentPlayer === "O") {
       scheduleAiMove();
@@ -933,6 +938,7 @@
       pill.addEventListener("click", () => {
         if (window.SoundFX) window.SoundFX.playClick();
         updateDifficultyPills(pill.dataset.difficulty);
+        savePersistentStats();
       });
     });
 
@@ -976,6 +982,13 @@
     dom.btnUndoIngame.addEventListener("click", handleUndoRequest);
     dom.btnRestartIngame.addEventListener("click", () => {
       if (window.SoundFX) window.SoundFX.playClick();
+      if (state.history.length > 0 && !bridgeState.interstitialShownForRound) {
+        startNewRound({ deferGameplaySignal: true });
+        if (!triggerInterstitialAd({ deferGameplaySignal: true })) {
+          notifyGameplayStarted();
+        }
+        return;
+      }
       startNewRound();
     });
 

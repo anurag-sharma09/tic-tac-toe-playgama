@@ -6,8 +6,8 @@
   <title>NEON X-O // Arcade Tic-Tac-Toe</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23060812'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='34' fill='%2300f0ff'>XO</text></svg>" />
   <link rel="stylesheet" href="style.css" />
-  <!-- Official Playgama Bridge SDK loaded in <head> before game scripts -->
-  <script src="https://bridge.playgama.com/v1/stable/playgama-bridge.js"></script>
+  <!-- Official Playgama Bridge SDK v2 loaded in <head> before game scripts -->
+  <script src="https://bridge.playgama.com/v2/stable/playgama-bridge.js"></script>
 </head>
 <body>
   <!-- Ambient Background Glows -->
@@ -60,7 +60,7 @@
 
         <div class="menu-section">
           <button type="button" id="btn-start-2p" class="btn btn--secondary btn--glow-magenta">
-            <span class="btn__icon" aria-hidden="true">⚔️</span>
+            <span class="btn__icon" aria-hidden="true">👥</span>
             <span>2 Players (Pass &amp; Play)</span>
           </button>
         </div>
@@ -149,20 +149,18 @@
 
       <!-- Quick In-Game Actions -->
       <footer class="bottom-controls">
-        <button type="button" id="btn-hint-ingame" class="ctrl-btn ctrl-btn--hint">
+        <button type="button" id="btn-hint-ingame" class="ctrl-btn ctrl-btn--hint" aria-label="Watch Ad for Hint">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M9 18h6" />
-            <path d="M10 22h4" />
-            <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14" />
+            <polygon points="5 3 19 12 5 21 5 3" />
           </svg>
-          <span>Get Hint</span>
+          <span>Hint (Ad)</span>
         </button>
-        <button type="button" id="btn-undo-ingame" class="ctrl-btn" disabled>
+        <button type="button" id="btn-undo-ingame" class="ctrl-btn" aria-label="Watch Ad to Undo Move" disabled>
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 7v6h6" />
             <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
           </svg>
-          <span>Undo Move</span>
+          <span>Undo (Ad)</span>
         </button>
         <button type="button" id="btn-restart-ingame" class="ctrl-btn">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -189,7 +187,7 @@
             Play Again
           </button>
           <button type="button" id="btn-modal-undo" class="btn btn--ghost">
-            Undo Move
+            Undo Move (Watch Ad)
           </button>
         </div>
       </div>
