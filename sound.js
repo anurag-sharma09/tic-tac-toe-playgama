@@ -10,6 +10,8 @@
   let audioCtx = null;
   let userMuted = loadMuteState();
   let adMuted = false;
+  let focusMuted = false;
+  let platformMuted = false;
 
   function loadMuteState() {
     try {
@@ -61,7 +63,7 @@
     volume = 0.14,
     delay = 0,
   }) {
-    if (userMuted || adMuted) return;
+    if (userMuted || adMuted || focusMuted || platformMuted) return;
 
     const ctx = getContext();
     if (!ctx) return;
@@ -89,7 +91,7 @@
 
   function syncAudioContextState() {
     if (!audioCtx) return;
-    if (userMuted || adMuted) {
+    if (userMuted || adMuted || focusMuted || platformMuted) {
       if (audioCtx.state === "running") {
         audioCtx.suspend().catch(() => {});
       }
@@ -104,7 +106,7 @@
     },
 
     isEffectivelyMuted() {
-      return userMuted || adMuted;
+      return userMuted || adMuted || focusMuted || platformMuted;
     },
 
     setMuted(nextMuted) {
@@ -124,9 +126,27 @@
       return this.isEffectivelyMuted();
     },
 
+    /**
+     * Temporarily mutes/restores audio on tab hide / window blur.
+     */
+    setFocusMuted(isHiddenOrBlurred) {
+      focusMuted = Boolean(isHiddenOrBlurred);
+      syncAudioContextState();
+      return this.isEffectivelyMuted();
+    },
+
+    /**
+     * Mirrors Playgama platform audio state (platform.isAudioEnabled / AUDIO_STATE_CHANGED).
+     */
+    setPlatformMuted(isDisabledByPlatform) {
+      platformMuted = Boolean(isDisabledByPlatform);
+      syncAudioContextState();
+      return this.isEffectivelyMuted();
+    },
+
     toggleMute() {
       const next = this.setMuted(!userMuted);
-      if (!next && !adMuted) {
+      if (!next && !adMuted && !focusMuted && !platformMuted) {
         this.playClick();
       }
       return next;

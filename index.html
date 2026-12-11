@@ -4,7 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>NEON X-O // Arcade Tic-Tac-Toe</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23060812'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='34' fill='%2300f0ff'>XO</text></svg>" />
   <link rel="stylesheet" href="style.css" />
+  <!-- Official Playgama Bridge SDK loaded in <head> before game scripts -->
+  <script src="https://bridge.playgama.com/v1/stable/playgama-bridge.js"></script>
 </head>
 <body>
   <!-- Ambient Background Glows -->
@@ -146,15 +149,23 @@
 
       <!-- Quick In-Game Actions -->
       <footer class="bottom-controls">
+        <button type="button" id="btn-hint-ingame" class="ctrl-btn ctrl-btn--hint">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18h6" />
+            <path d="M10 22h4" />
+            <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14" />
+          </svg>
+          <span>Get Hint</span>
+        </button>
         <button type="button" id="btn-undo-ingame" class="ctrl-btn" disabled>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 7v6h6" />
             <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
           </svg>
-          <span>Undo</span>
+          <span>Undo Move</span>
         </button>
         <button type="button" id="btn-restart-ingame" class="ctrl-btn">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 2v6h-6" />
             <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
             <path d="M3 22v-6h6" />
@@ -185,8 +196,7 @@
     </div>
   </main>
 
-  <!-- Playgama Bridge SDK & Modular Game Scripts -->
-  <script src="https://bridge.playgama.com/v1/stable/playgama-bridge.js" defer></script>
+  <!-- Modular Game Scripts -->
   <script src="sound.js" defer></script>
   <script src="ai.js" defer></script>
   <script src="game.js" defer></script>

@@ -745,6 +745,25 @@ button:focus-visible {
   box-shadow: inset 0 0 20px rgba(255, 46, 151, 0.2);
 }
 
+/* Rewarded Hint Cell Highlight */
+.cell--hint {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+  box-shadow: inset 0 0 18px rgba(255, 184, 0, 0.32), 0 0 16px rgba(255, 184, 0, 0.45);
+  animation: hintPulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes hintPulse {
+  from {
+    transform: scale(0.98);
+    box-shadow: inset 0 0 14px rgba(255, 184, 0, 0.25), 0 0 10px rgba(255, 184, 0, 0.35);
+  }
+  to {
+    transform: scale(1.02);
+    box-shadow: inset 0 0 22px rgba(255, 184, 0, 0.45), 0 0 22px rgba(255, 184, 0, 0.65);
+  }
+}
+
 /* ==================== Glowing SVG Winning Line ==================== */
 .win-line-svg {
   position: absolute;
@@ -780,25 +799,38 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
+  gap: 0.5rem;
   flex-shrink: 0;
 }
 
 .ctrl-btn {
   flex: 1;
-  max-width: 185px;
+  min-width: 0;
+  max-width: 155px;
   height: 42px;
+  padding: 0 0.45rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.45rem;
+  gap: 0.35rem;
   border-radius: var(--radius-sm);
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
-  font-size: 0.84rem;
+  font-size: clamp(0.73rem, 3.1vw, 0.84rem);
   font-weight: 600;
+  white-space: nowrap;
   color: var(--text-main);
   transition: opacity 0.2s ease, background-color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+
+.ctrl-btn--hint {
+  border-color: rgba(255, 184, 0, 0.45);
+  color: var(--amber);
+}
+
+.ctrl-btn--hint:hover:not(:disabled) {
+  background: rgba(255, 184, 0, 0.14);
+  border-color: var(--amber);
 }
 
 .ctrl-btn:hover:not(:disabled) {

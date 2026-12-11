@@ -10,7 +10,7 @@
   const WIN_MODAL_DELAY_MS = 540;
   const DRAW_MODAL_DELAY_MS = 300;
   const BRIDGE_INIT_TIMEOUT_MS = 4000;
-  const INTERSTITIAL_INTERVAL = 3;
+  const INTERSTITIAL_INTERVAL = 1;
   const STAT_KEYS = ["neon_xo_wins_x", "neon_xo_wins_o", "neon_xo_draws"];
   const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -49,6 +49,7 @@
     board: document.getElementById("board"),
     cells: Array.from(document.querySelectorAll(".cell")),
     winLine: document.getElementById("win-line"),
+    btnHintIngame: document.getElementById("btn-hint-ingame"),
     btnUndoIngame: document.getElementById("btn-undo-ingame"),
     btnRestartIngame: document.getElementById("btn-restart-ingame"),
     resultModal: document.getElementById("result-modal"),
@@ -74,6 +75,7 @@
     isAiThinking: false,
     aiTimerId: null,
     modalTimerId: null,
+    hintIndex: null,
   };
 
   // ==================== Playgama Bridge State ====================
@@ -82,8 +84,11 @@
     gameReadySent: false,
     gameplayActive: false,
     playAgainCount: 0,
-    pendingRewardUndo: false,
+    pendingRewardAction: null, // 'undo' | 'hint' | null
     pendingInterstitialStart: false,
+    interstitialShownForRound: false,
+    isAdOpen: false,
+    isPlatformPaused: false,
   };
 
   // ==================== Persistent Storage (Bridge + localStorage Fallback) ====================
@@ -202,6 +207,52 @@
     sendPlatformMessage("gameplay_stopped");
   }
 
+  function canResumeGameplay() {
+    const isVisible = typeof document.hidden === "boolean" ? !document.hidden : true;
+    return (
+      !dom.gameScreen.hidden &&
+      !state.roundEnded &&
+      !bridgeState.isAdOpen &&
+      !bridgeState.isPlatformPaused &&
+      isVisible
+    );
+  }
+
+  function subscribeBridgePlatformEvents() {
+    const bridge = window.bridge;
+    if (!bridge || !bridge.platform) return;
+
+    if (typeof bridge.platform.language === "string" && bridge.platform.language && document.documentElement) {
+      document.documentElement.lang = bridge.platform.language;
+    }
+
+    if (typeof bridge.platform.isAudioEnabled === "boolean" && window.SoundFX) {
+      window.SoundFX.setPlatformMuted(!bridge.platform.isAudioEnabled);
+    }
+
+    if (typeof bridge.platform.on !== "function") return;
+
+    const eventNames = bridge.EVENT_NAME || {};
+
+    bridge.platform.on(eventNames.AUDIO_STATE_CHANGED || "audio_state_changed", (isAudioEnabled) => {
+      if (window.SoundFX) {
+        window.SoundFX.setPlatformMuted(!isAudioEnabled);
+      }
+    });
+
+    bridge.platform.on(eventNames.PAUSE_STATE_CHANGED || "pause_state_changed", (isPaused) => {
+      bridgeState.isPlatformPaused = Boolean(isPaused);
+      if (window.SoundFX) {
+        window.SoundFX.setPlatformMuted(bridgeState.isPlatformPaused || (bridge.platform.isAudioEnabled === false));
+      }
+      if (bridgeState.isPlatformPaused) {
+        notifyGameplayStopped();
+      } else if (canResumeGameplay()) {
+        notifyGameplayStarted();
+      }
+    });
+  }
+
   function subscribeBridgeAdEvents() {
     const bridge = window.bridge;
     if (!bridge || !bridge.advertisement || typeof bridge.advertisement.on !== "function") {
@@ -214,29 +265,41 @@
 
     bridge.advertisement.on(interstitialEvent, (adState) => {
       if (adState === "opened") {
+        bridgeState.isAdOpen = true;
         if (window.SoundFX) window.SoundFX.setAdMuted(true);
+        notifyGameplayStopped();
       } else if (adState === "closed" || adState === "failed") {
+        bridgeState.isAdOpen = false;
         if (window.SoundFX) window.SoundFX.setAdMuted(false);
         if (bridgeState.pendingInterstitialStart) {
           bridgeState.pendingInterstitialStart = false;
-          if (!dom.gameScreen.hidden && !state.roundEnded) {
-            notifyGameplayStarted();
-          }
+        }
+        if (canResumeGameplay()) {
+          notifyGameplayStarted();
         }
       }
     });
 
     bridge.advertisement.on(rewardedEvent, (adState) => {
       if (adState === "opened") {
+        bridgeState.isAdOpen = true;
         if (window.SoundFX) window.SoundFX.setAdMuted(true);
+        notifyGameplayStopped();
       } else if (adState === "rewarded") {
-        if (bridgeState.pendingRewardUndo) {
-          bridgeState.pendingRewardUndo = false;
+        const action = bridgeState.pendingRewardAction;
+        bridgeState.pendingRewardAction = null;
+        if (action === "undo") {
           performUndo();
+        } else if (action === "hint") {
+          applyHint();
         }
       } else if (adState === "closed" || adState === "failed") {
+        bridgeState.isAdOpen = false;
         if (window.SoundFX) window.SoundFX.setAdMuted(false);
-        bridgeState.pendingRewardUndo = false;
+        bridgeState.pendingRewardAction = null;
+        if (canResumeGameplay()) {
+          notifyGameplayStarted();
+        }
       }
     });
   }
@@ -256,19 +319,25 @@
     }, BRIDGE_INIT_TIMEOUT_MS);
 
     Promise.resolve()
-      .then(() => bridge.initialize())
+      .then(() => bridge.initialize({ configFilePath: "./playgama-bridge-config.json" }))
       .then(() => {
         if (settled) return;
         settled = true;
         clearTimeout(timeoutId);
 
         bridgeState.initialized = true;
+        subscribeBridgePlatformEvents();
         subscribeBridgeAdEvents();
 
         return loadPersistentStats().then((stats) => {
           applyLoadedStats(stats);
-          // Ensure first playable frame is painted before sending game_ready
-          const signalReady = () => requestAnimationFrame(() => sendGameReady());
+          // Fire game_ready once the initial UI is painted (with timeout fallback if tab is hidden)
+          const signalReady = () => {
+            if (typeof requestAnimationFrame === "function" && !document.hidden) {
+              requestAnimationFrame(() => sendGameReady());
+            }
+            setTimeout(() => sendGameReady(), 50);
+          };
           if (document.readyState === "complete") {
             signalReady();
           } else {
@@ -333,16 +402,23 @@
     state.isAiThinking = false;
   }
 
-  // ==================== Undo Eligibility ====================
+  // ==================== Hint & Undo Eligibility ====================
+  function clearHint() {
+    if (state.hintIndex !== null && dom.cells[state.hintIndex]) {
+      dom.cells[state.hintIndex].classList.remove("cell--hint");
+    }
+    dom.cells.forEach((cell) => cell.classList.remove("cell--hint"));
+    state.hintIndex = null;
+  }
+
+  function canHint() {
+    if (state.roundEnded || state.isAiThinking) return false;
+    if (state.mode === "1p" && state.currentPlayer !== "X") return false;
+    return state.board.some((cell) => cell === null);
+  }
+
   function canUndo() {
-    if (state.isAiThinking || state.history.length === 0) {
-      return false;
-    }
-    if (state.mode === "1p") {
-      // Available in 1-Player mode only after at least 1 AI turn
-      return state.history.some((move) => move.player === "O");
-    }
-    return true;
+    return !state.isAiThinking && state.history.length > 0;
   }
 
   // ==================== UI Rendering Helpers ====================
@@ -411,6 +487,9 @@
     }
 
     const undoAllowed = canUndo();
+    if (dom.btnHintIngame) {
+      dom.btnHintIngame.disabled = !canHint();
+    }
     dom.btnUndoIngame.disabled = !undoAllowed;
     dom.btnModalUndo.disabled = !undoAllowed;
     updateScoreboardUI();
@@ -530,8 +609,11 @@
   function backToMenu() {
     if (window.SoundFX) window.SoundFX.playClick();
     clearPendingTimers();
-    bridgeState.pendingRewardUndo = false;
+    clearHint();
+    bridgeState.pendingRewardAction = null;
     bridgeState.pendingInterstitialStart = false;
+    bridgeState.interstitialShownForRound = false;
+    bridgeState.isAdOpen = false;
     hideResultModal();
     hideWinLine();
     notifyGameplayStopped();
@@ -546,7 +628,9 @@
     const { deferGameplaySignal = false } = options;
 
     clearPendingTimers();
-    bridgeState.pendingRewardUndo = false;
+    clearHint();
+    bridgeState.pendingRewardAction = null;
+    bridgeState.interstitialShownForRound = false;
     hideResultModal();
     hideWinLine();
 
@@ -576,6 +660,7 @@
   }
 
   function makeMove(index, player) {
+    clearHint();
     state.board[index] = player;
     state.history.push({ index, player });
     setCellVisual(index, player);
@@ -620,11 +705,47 @@
     }, AI_DELAY_MS);
   }
 
+  function triggerInterstitialAd(options = {}) {
+    const { deferGameplaySignal = false } = options;
+    const bridge = window.bridge;
+    const canShowInterstitial =
+      bridgeState.initialized &&
+      bridge &&
+      bridge.advertisement &&
+      typeof bridge.advertisement.showInterstitial === "function";
+
+    if (!canShowInterstitial) return false;
+
+    bridgeState.interstitialShownForRound = true;
+    if (deferGameplaySignal) {
+      bridgeState.pendingInterstitialStart = true;
+    }
+
+    try {
+      Promise.resolve(bridge.advertisement.showInterstitial()).catch(() => {
+        bridgeState.pendingInterstitialStart = false;
+        bridgeState.isAdOpen = false;
+        if (window.SoundFX) window.SoundFX.setAdMuted(false);
+        if (deferGameplaySignal && canResumeGameplay()) notifyGameplayStarted();
+      });
+    } catch (_) {
+      bridgeState.pendingInterstitialStart = false;
+      bridgeState.isAdOpen = false;
+      if (window.SoundFX) window.SoundFX.setAdMuted(false);
+      if (deferGameplaySignal && canResumeGameplay()) notifyGameplayStarted();
+    }
+    return true;
+  }
+
   function finishRound(outcome) {
+    clearHint();
     state.roundEnded = true;
     state.lastOutcome = outcome;
     state.statsDirty = true;
+    bridgeState.interstitialShownForRound = false;
     notifyGameplayStopped();
+
+    const modalDelay = outcome.type === "win" ? WIN_MODAL_DELAY_MS : DRAW_MODAL_DELAY_MS;
 
     if (outcome.type === "win") {
       state.scores[outcome.winner] += 1;
@@ -644,22 +765,30 @@
           window.SoundFX.playWin();
         }
       }
-
-      updateTurnUI();
-      state.modalTimerId = setTimeout(() => {
-        state.modalTimerId = null;
-        showResultModal(outcome);
-      }, WIN_MODAL_DELAY_MS);
     } else {
       state.scores.draws += 1;
       savePersistentStats();
       if (window.SoundFX) window.SoundFX.playDraw();
+    }
 
-      updateTurnUI();
-      state.modalTimerId = setTimeout(() => {
-        state.modalTimerId = null;
-        showResultModal(outcome);
-      }, DRAW_MODAL_DELAY_MS);
+    updateTurnUI();
+    state.modalTimerId = setTimeout(() => {
+      state.modalTimerId = null;
+      showResultModal(outcome);
+      // Show interstitial on every match completion for reliable QA & natural pacing
+      triggerInterstitialAd();
+    }, modalDelay);
+  }
+
+  function applyHint() {
+    if (!canHint()) return;
+    clearHint();
+
+    const bestIdx = window.TicTacToeAI.getBestMove(state.board, "hard", state.currentPlayer);
+    if (bestIdx !== -1 && dom.cells[bestIdx]) {
+      state.hintIndex = bestIdx;
+      dom.cells[bestIdx].classList.add("cell--hint");
+      dom.turnText.textContent = "Hint: Try the highlighted cell!";
     }
   }
 
@@ -672,6 +801,7 @@
     if (!canUndo()) return;
 
     clearPendingTimers();
+    clearHint();
 
     const wasRoundEnded = state.roundEnded;
     if (wasRoundEnded) {
@@ -690,6 +820,7 @@
       dom.cells.forEach((cell) => cell.classList.remove("cell--win-x", "cell--win-o"));
       state.roundEnded = false;
       state.lastOutcome = null;
+      bridgeState.interstitialShownForRound = false;
       notifyGameplayStarted();
     }
 
@@ -718,72 +849,72 @@
   }
 
   /**
-   * Handles Undo button clicks.
-   * In 1P mode, triggers a Rewarded Ad when supported and only undoes on reward;
-   * falls back to immediate undo when offline or outside a portal.
+   * Triggers a Rewarded Ad directly when showRewarded() is available
+   * (without gating on isRewardedSupported) and runs the reward callback
+   * only on 'rewarded', or immediately when running offline without Bridge.
+   */
+  function triggerRewardedAction(actionName, fallbackCallback) {
+    const bridge = window.bridge;
+    const canCallRewarded =
+      bridgeState.initialized &&
+      bridge &&
+      bridge.advertisement &&
+      typeof bridge.advertisement.showRewarded === "function";
+
+    if (canCallRewarded) {
+      if (bridgeState.pendingRewardAction) return;
+      bridgeState.pendingRewardAction = actionName;
+
+      try {
+        Promise.resolve(bridge.advertisement.showRewarded()).catch(() => {
+          bridgeState.pendingRewardAction = null;
+          bridgeState.isAdOpen = false;
+          if (window.SoundFX) window.SoundFX.setAdMuted(false);
+        });
+      } catch (_) {
+        bridgeState.pendingRewardAction = null;
+        bridgeState.isAdOpen = false;
+        if (window.SoundFX) window.SoundFX.setAdMuted(false);
+      }
+      return;
+    }
+
+    fallbackCallback();
+  }
+
+  /**
+   * Handles "Get Hint" button clicks via Rewarded Ad.
+   */
+  function handleHintRequest() {
+    if (!canHint()) return;
+    if (window.SoundFX) window.SoundFX.playClick();
+    triggerRewardedAction("hint", applyHint);
+  }
+
+  /**
+   * Handles "Undo Move" button clicks (in-game & modal) via Rewarded Ad.
    */
   function handleUndoRequest() {
     if (!canUndo()) return;
     if (window.SoundFX) window.SoundFX.playClick();
-
-    if (state.mode === "1p") {
-      const bridge = window.bridge;
-      const canShowRewarded =
-        bridgeState.initialized &&
-        bridge &&
-        bridge.advertisement &&
-        bridge.advertisement.isRewardedSupported &&
-        typeof bridge.advertisement.showRewarded === "function";
-
-      if (canShowRewarded) {
-        if (bridgeState.pendingRewardUndo) return;
-        bridgeState.pendingRewardUndo = true;
-
-        try {
-          Promise.resolve(bridge.advertisement.showRewarded()).catch(() => {
-            bridgeState.pendingRewardUndo = false;
-            if (window.SoundFX) window.SoundFX.setAdMuted(false);
-          });
-        } catch (_) {
-          bridgeState.pendingRewardUndo = false;
-          if (window.SoundFX) window.SoundFX.setAdMuted(false);
-        }
-        return;
-      }
-    }
-
-    performUndo();
+    triggerRewardedAction("undo", performUndo);
   }
 
   /**
-   * Handles "Play Again" clicks, triggering an Interstitial Ad every 3rd click.
+   * Handles "Play Again" clicks, ensuring Interstitial Ad fires on every round
+   * if not already triggered at match completion.
    */
   function handlePlayAgain() {
     if (window.SoundFX) window.SoundFX.playClick();
 
     bridgeState.playAgainCount += 1;
-    const isAdInterval = bridgeState.playAgainCount % INTERSTITIAL_INTERVAL === 0;
-    const bridge = window.bridge;
-    const canShowInterstitial =
-      bridgeState.initialized &&
-      bridge &&
-      bridge.advertisement &&
-      bridge.advertisement.isInterstitialSupported &&
-      typeof bridge.advertisement.showInterstitial === "function";
+    const shouldShowOnClick =
+      !bridgeState.interstitialShownForRound &&
+      bridgeState.playAgainCount % INTERSTITIAL_INTERVAL === 0;
 
-    if (isAdInterval && canShowInterstitial) {
+    if (shouldShowOnClick) {
       startNewRound({ deferGameplaySignal: true });
-      bridgeState.pendingInterstitialStart = true;
-
-      try {
-        Promise.resolve(bridge.advertisement.showInterstitial()).catch(() => {
-          bridgeState.pendingInterstitialStart = false;
-          if (window.SoundFX) window.SoundFX.setAdMuted(false);
-          notifyGameplayStarted();
-        });
-      } catch (_) {
-        bridgeState.pendingInterstitialStart = false;
-        if (window.SoundFX) window.SoundFX.setAdMuted(false);
+      if (!triggerInterstitialAd({ deferGameplaySignal: true })) {
         notifyGameplayStarted();
       }
       return;
@@ -835,6 +966,9 @@
       });
     });
 
+    if (dom.btnHintIngame) {
+      dom.btnHintIngame.addEventListener("click", handleHintRequest);
+    }
     dom.btnUndoIngame.addEventListener("click", handleUndoRequest);
     dom.btnRestartIngame.addEventListener("click", () => {
       if (window.SoundFX) window.SoundFX.playClick();
@@ -843,6 +977,32 @@
 
     dom.btnPlayAgain.addEventListener("click", handlePlayAgain);
     dom.btnModalUndo.addEventListener("click", handleUndoRequest);
+
+    // Visibility & window focus/blur lifecycle handling
+    const handleBackgrounded = () => {
+      if (window.SoundFX) window.SoundFX.setFocusMuted(true);
+      notifyGameplayStopped();
+    };
+
+    const handleForegrounded = () => {
+      if (typeof document.hidden === "boolean" && document.hidden) return;
+      if (window.SoundFX) window.SoundFX.setFocusMuted(false);
+      if (canResumeGameplay()) {
+        notifyGameplayStarted();
+      }
+    };
+
+    if (typeof document.addEventListener === "function") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) handleBackgrounded();
+        else handleForegrounded();
+      });
+    }
+
+    if (typeof window.addEventListener === "function") {
+      window.addEventListener("blur", handleBackgrounded);
+      window.addEventListener("focus", handleForegrounded);
+    }
   }
 
   // ==================== Bootstrap ====================
