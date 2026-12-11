@@ -286,7 +286,11 @@
         if (window.SoundFX) window.SoundFX.setAdMuted(true);
         notifyGameplayStopped();
       } else if (adState === "rewarded") {
-        const action = bridgeState.pendingRewardAction;
+        const reportedPlacement = bridge.advertisement.rewardedPlacement;
+        const action =
+          reportedPlacement === "undo" || reportedPlacement === "hint"
+            ? reportedPlacement
+            : bridgeState.pendingRewardAction;
         bridgeState.pendingRewardAction = null;
         if (action === "undo") {
           performUndo();
@@ -866,7 +870,7 @@
       bridgeState.pendingRewardAction = actionName;
 
       try {
-        Promise.resolve(bridge.advertisement.showRewarded()).catch(() => {
+        Promise.resolve(bridge.advertisement.showRewarded(actionName)).catch(() => {
           bridgeState.pendingRewardAction = null;
           bridgeState.isAdOpen = false;
           if (window.SoundFX) window.SoundFX.setAdMuted(false);

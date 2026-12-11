@@ -1,4 +1,15 @@
 {
+  "advertisement": {
+    "rewarded": {
+      "disable": false,
+      "preloadOnStart": "hint",
+      "placementFallback": "hint",
+      "placements": [
+        { "id": "hint" },
+        { "id": "undo" }
+      ]
+    }
+  },
   "platforms": {
     "playgama": {},
     "yandex": {},
