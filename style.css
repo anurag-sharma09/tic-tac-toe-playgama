@@ -1,0 +1,948 @@
+/* ==========================================================================
+   NEON X-O // Arcade Tic-Tac-Toe Stylesheet
+   Dark-neon arcade aesthetic, zero-scroll responsive layout, GPU animations
+   ========================================================================== */
+
+:root {
+  /* Core Palette */
+  --bg-deep: #060812;
+  --bg-surface: #0d1224;
+  --bg-card: rgba(15, 21, 42, 0.84);
+  --bg-cell: rgba(18, 26, 52, 0.85);
+  --bg-cell-hover: rgba(27, 39, 74, 0.95);
+
+  /* Neon Accents */
+  --cyan: #00f0ff;
+  --cyan-soft: rgba(0, 240, 255, 0.16);
+  --cyan-glow: 0 0 14px rgba(0, 240, 255, 0.65), 0 0 32px rgba(0, 240, 255, 0.28);
+
+  --magenta: #ff2e97;
+  --magenta-soft: rgba(255, 46, 151, 0.16);
+  --magenta-glow: 0 0 14px rgba(255, 46, 151, 0.65), 0 0 32px rgba(255, 46, 151, 0.28);
+
+  --amber: #ffb800;
+  --amber-soft: rgba(255, 184, 0, 0.16);
+
+  /* Typography & Borders */
+  --text-main: #f1f5ff;
+  --text-muted: #8e9cc0;
+  --border-subtle: rgba(142, 156, 192, 0.18);
+  --border-bright: rgba(142, 156, 192, 0.34);
+
+  /* Radii & Motion */
+  --radius-lg: 22px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Orbitron", "Rajdhani", "Segoe UI", system-ui, sans-serif;
+}
+
+/* Reset & Zero-Scroll Viewport */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  background-color: var(--bg-deep);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* ==================== Ambient Arcade Background ==================== */
+.bg-grid {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+  mask-image: radial-gradient(circle at 50% 45%, #000 35%, transparent 85%);
+}
+
+.bg-glow {
+  position: fixed;
+  width: min(65vw, 480px);
+  height: min(65vw, 480px);
+  border-radius: 50%;
+  filter: blur(110px);
+  opacity: 0.24;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.bg-glow--cyan {
+  top: -14%;
+  left: -10%;
+  background: var(--cyan);
+}
+
+.bg-glow--magenta {
+  bottom: -16%;
+  right: -10%;
+  background: var(--magenta);
+}
+
+/* ==================== App Shell ==================== */
+.app-shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: clamp(0.6rem, 2vh, 1.5rem) clamp(0.75rem, 3vw, 1.5rem);
+  overflow: hidden;
+}
+
+.screen {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  animation: fadeSlideIn 0.32s var(--ease-spring) both;
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ==================== Main Menu Screen ==================== */
+.menu-card {
+  width: 100%;
+  max-width: 430px;
+  max-height: 100%;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: clamp(1.1rem, 3.2vh, 2rem) clamp(1.1rem, 4vw, 1.85rem);
+  backdrop-filter: blur(18px);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.85rem, 2.2vh, 1.35rem);
+}
+
+.brand {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.brand__badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: var(--cyan);
+  background: var(--cyan-soft);
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  padding: 0.24rem 0.7rem;
+  border-radius: 999px;
+}
+
+.brand__title {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 8vh, 3.6rem);
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+}
+
+.neon-x {
+  color: var(--cyan);
+  text-shadow: 0 0 18px rgba(0, 240, 255, 0.75);
+}
+
+.neon-o {
+  color: var(--magenta);
+  text-shadow: 0 0 18px rgba(255, 46, 151, 0.75);
+}
+
+.brand__dash {
+  color: var(--text-muted);
+  opacity: 0.55;
+  font-weight: 500;
+}
+
+.brand__subtitle {
+  font-size: 0.8rem;
+  letter-spacing: 0.32em;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.menu-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.menu-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.15rem;
+}
+
+.menu-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-main);
+}
+
+.menu-hint {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+/* Difficulty Pills */
+.difficulty-pills {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+  padding: 0.3rem;
+  background: rgba(7, 10, 22, 0.7);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.pill {
+  padding: clamp(0.45rem, 1.3vh, 0.62rem) 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.pill:hover:not(.pill--active) {
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.pill:active {
+  transform: scale(0.96);
+}
+
+.pill--active {
+  color: var(--bg-deep);
+  background: var(--cyan);
+  font-weight: 700;
+  box-shadow: 0 0 16px rgba(0, 240, 255, 0.45);
+}
+
+/* Primary & Secondary Arcade Buttons */
+.btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: clamp(0.72rem, 1.9vh, 0.95rem) 1.2rem;
+  border-radius: var(--radius-md);
+  font-size: clamp(0.92rem, 2.1vh, 1rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  transition: transform 0.14s var(--ease-spring), box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.btn:active {
+  transform: scale(0.97);
+}
+
+.btn--primary {
+  background: linear-gradient(135deg, #00e5ff 0%, #00b8d4 100%);
+  color: #04101a;
+}
+
+.btn--glow-cyan {
+  box-shadow: 0 6px 22px rgba(0, 240, 255, 0.3);
+}
+
+.btn--glow-cyan:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0, 240, 255, 0.48);
+}
+
+.btn--secondary {
+  background: linear-gradient(135deg, rgba(255, 46, 151, 0.22) 0%, rgba(168, 25, 118, 0.28) 100%);
+  color: var(--text-main);
+  border: 1px solid rgba(255, 46, 151, 0.55);
+}
+
+.btn--glow-magenta {
+  box-shadow: 0 6px 22px rgba(255, 46, 151, 0.2);
+}
+
+.btn--glow-magenta:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, rgba(255, 46, 151, 0.34) 0%, rgba(168, 25, 118, 0.42) 100%);
+  box-shadow: 0 10px 28px rgba(255, 46, 151, 0.38);
+}
+
+.btn--ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-bright);
+  color: var(--text-main);
+}
+
+.btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.menu-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.menu-divider::before,
+.menu-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+}
+
+.menu-footer {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.1rem;
+}
+
+.icon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+.icon-pill:hover {
+  color: var(--text-main);
+  border-color: var(--border-bright);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ==================== Game Screen ==================== */
+#game-screen {
+  max-width: 480px;
+  max-height: 760px;
+  justify-content: space-between;
+  gap: clamp(0.45rem, 1.5vh, 0.95rem);
+}
+
+/* Top Bar */
+.top-bar {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.top-btn {
+  height: 42px;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, transform 0.12s ease;
+}
+
+.top-btn:hover {
+  color: var(--text-main);
+  border-color: var(--border-bright);
+  background: rgba(23, 32, 63, 0.95);
+}
+
+.top-btn:active {
+  transform: scale(0.95);
+}
+
+.top-btn--icon {
+  width: 42px;
+  padding: 0;
+  font-size: 1.05rem;
+}
+
+/* Scoreboard */
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.38rem;
+}
+
+.score-chip {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.35rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s var(--ease-spring);
+}
+
+.score-chip__label {
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.score-chip__value {
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 2.4vh, 1.2rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.score-chip--x .score-chip__value {
+  color: var(--cyan);
+}
+
+.score-chip--o .score-chip__value {
+  color: var(--magenta);
+}
+
+.score-chip--draw .score-chip__value {
+  color: var(--amber);
+}
+
+.score-chip--x.score-chip--active {
+  border-color: rgba(0, 240, 255, 0.65);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.22);
+}
+
+.score-chip--o.score-chip--active {
+  border-color: rgba(255, 46, 151, 0.65);
+  box-shadow: 0 0 14px rgba(255, 46, 151, 0.22);
+}
+
+/* Status Strip */
+.status-strip {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.mode-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-subtle);
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+}
+
+.turn-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.48rem;
+  font-size: clamp(0.82rem, 2vh, 0.94rem);
+  font-weight: 700;
+  color: var(--text-main);
+  padding: 0.3rem 0.75rem;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+}
+
+.turn-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.turn-dot--x {
+  background: var(--cyan);
+  box-shadow: 0 0 10px var(--cyan);
+}
+
+.turn-dot--o {
+  background: var(--magenta);
+  box-shadow: 0 0 10px var(--magenta);
+}
+
+/* ==================== 3x3 Board Stage ==================== */
+.board-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+
+.board-wrapper {
+  --board-pad: clamp(10px, 2.2%, 14px);
+  position: relative;
+  width: min(88vw, 52dvh, 400px);
+  height: min(88vw, 52dvh, 400px);
+  padding: var(--board-pad);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  box-shadow:
+    0 20px 55px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 4%;
+}
+
+.cell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-md);
+  background: var(--bg-cell);
+  border: 1px solid rgba(142, 156, 192, 0.14);
+  display: grid;
+  place-items: center;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.22s ease,
+    transform 0.14s var(--ease-spring);
+  overflow: hidden;
+}
+
+.cell:active:not(:disabled):not(.cell--taken) {
+  transform: scale(0.94);
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+/* Hover Preview (only on pointer devices when cell is empty and board is interactive) */
+@media (hover: hover) {
+  .board[data-locked="false"] .cell:not(.cell--taken):hover {
+    background: var(--bg-cell-hover);
+    border-color: var(--border-bright);
+  }
+
+  .board[data-locked="false"][data-turn="X"] .cell:not(.cell--taken):hover {
+    border-color: rgba(0, 240, 255, 0.4);
+    box-shadow: inset 0 0 18px rgba(0, 240, 255, 0.1);
+  }
+
+  .board[data-locked="false"][data-turn="O"] .cell:not(.cell--taken):hover {
+    border-color: rgba(255, 46, 151, 0.4);
+    box-shadow: inset 0 0 18px rgba(255, 46, 151, 0.1);
+  }
+
+  /* Pure CSS Neon Hover Ghost Preview for X */
+  .board[data-locked="false"][data-turn="X"] .cell:not(.cell--taken):hover::before,
+  .board[data-locked="false"][data-turn="X"] .cell:not(.cell--taken):hover::after {
+    content: "";
+    position: absolute;
+    width: 54%;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--cyan);
+    opacity: 0.24;
+    pointer-events: none;
+    animation: previewFade 0.16s ease forwards;
+  }
+
+  .board[data-locked="false"][data-turn="X"] .cell:not(.cell--taken):hover::before {
+    transform: rotate(45deg);
+  }
+
+  .board[data-locked="false"][data-turn="X"] .cell:not(.cell--taken):hover::after {
+    transform: rotate(-45deg);
+  }
+
+  /* Pure CSS Neon Hover Ghost Preview for O */
+  .board[data-locked="false"][data-turn="O"] .cell:not(.cell--taken):hover::before {
+    content: "";
+    position: absolute;
+    width: 50%;
+    height: 50%;
+    border-radius: 50%;
+    border: 7px solid var(--magenta);
+    opacity: 0.24;
+    pointer-events: none;
+    animation: previewFade 0.16s ease forwards;
+  }
+}
+
+@keyframes previewFade {
+  from {
+    opacity: 0;
+    transform: scale(0.84) rotate(var(--rot, 0deg));
+  }
+  to {
+    opacity: 0.24;
+  }
+}
+
+/* Placed Marks (Inline SVG with Stroke Draw-In + Pop) */
+.mark-svg {
+  width: 62%;
+  height: 62%;
+  overflow: visible;
+  pointer-events: none;
+  animation: markPop 0.28s var(--ease-spring) both;
+}
+
+@keyframes markPop {
+  0% {
+    transform: scale(0.65);
+    opacity: 0.4;
+  }
+  65% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.mark-x {
+  filter: drop-shadow(0 0 9px rgba(0, 240, 255, 0.72));
+}
+
+.mark-o {
+  filter: drop-shadow(0 0 9px rgba(255, 46, 151, 0.72));
+}
+
+.mark-stroke {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 11;
+}
+
+.mark-x .mark-stroke {
+  stroke: var(--cyan);
+  stroke-dasharray: 85;
+  stroke-dashoffset: 85;
+  animation: drawStroke 0.22s var(--ease-spring) forwards;
+}
+
+.mark-x .mark-stroke--second {
+  animation-delay: 0.08s;
+}
+
+.mark-o .mark-stroke {
+  stroke: var(--magenta);
+  stroke-dasharray: 205;
+  stroke-dashoffset: 205;
+  animation: drawStroke 0.28s var(--ease-spring) forwards;
+}
+
+@keyframes drawStroke {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Winning Cell Highlight */
+.cell--win-x {
+  background: rgba(0, 240, 255, 0.14);
+  border-color: rgba(0, 240, 255, 0.65);
+  box-shadow: inset 0 0 20px rgba(0, 240, 255, 0.2);
+}
+
+.cell--win-o {
+  background: rgba(255, 46, 151, 0.14);
+  border-color: rgba(255, 46, 151, 0.65);
+  box-shadow: inset 0 0 20px rgba(255, 46, 151, 0.2);
+}
+
+/* ==================== Glowing SVG Winning Line ==================== */
+.win-line-svg {
+  position: absolute;
+  inset: var(--board-pad);
+  width: calc(100% - 2 * var(--board-pad));
+  height: calc(100% - 2 * var(--board-pad));
+  pointer-events: none;
+  z-index: 4;
+}
+
+.win-line {
+  stroke-width: 10;
+  stroke-linecap: round;
+  opacity: 0;
+  transition: stroke-dashoffset 0.38s var(--ease-spring), opacity 0.12s ease;
+}
+
+.win-line--x {
+  stroke: var(--cyan);
+}
+
+.win-line--o {
+  stroke: var(--magenta);
+}
+
+.win-line--visible {
+  opacity: 1;
+}
+
+/* ==================== Bottom Controls ==================== */
+.bottom-controls {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.ctrl-btn {
+  flex: 1;
+  max-width: 185px;
+  height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-main);
+  transition: opacity 0.2s ease, background-color 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+}
+
+.ctrl-btn:hover:not(:disabled) {
+  background: rgba(24, 34, 68, 0.95);
+  border-color: var(--border-bright);
+}
+
+.ctrl-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.ctrl-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+/* ==================== End-of-Round Modal ==================== */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(4, 6, 15, 0.72);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  animation: modalFadeIn 0.22s ease both;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 360px;
+  background: #10172f;
+  border: 1px solid var(--border-bright);
+  border-radius: var(--radius-lg);
+  padding: 1.6rem 1.4rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  box-shadow:
+    0 25px 65px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: modalPop 0.28s var(--ease-spring) both;
+}
+
+@keyframes modalPop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--text-muted);
+}
+
+.modal-symbol {
+  font-family: var(--font-display);
+  font-size: 3rem;
+  font-weight: 900;
+  line-height: 1;
+  margin: 0.15rem 0;
+}
+
+.modal-symbol--x {
+  color: var(--cyan);
+  text-shadow: var(--cyan-glow);
+}
+
+.modal-symbol--o {
+  color: var(--magenta);
+  text-shadow: var(--magenta-glow);
+}
+
+.modal-symbol--draw {
+  color: var(--amber);
+  text-shadow: 0 0 16px rgba(255, 184, 0, 0.6);
+}
+
+.modal-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.modal-subtitle {
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  margin-bottom: 0.4rem;
+}
+
+.modal-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+/* ==================== Responsive Adjustments ==================== */
+@media (max-width: 400px) {
+  .top-btn__text {
+    display: none;
+  }
+
+  .top-btn {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+  }
+
+  .score-chip__label {
+    font-size: 0.54rem;
+  }
+}
+
+@media (max-height: 600px) {
+  .board-wrapper {
+    width: min(76vw, 48dvh, 340px);
+    height: min(76vw, 48dvh, 340px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NEON X-O // Arcade Tic-Tac-Toe</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Ambient Background Glows -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow--cyan" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow--magenta" aria-hidden="true"></div>
+
+  <main class="app-shell">
+    <!-- ==================== MAIN MENU VIEW ==================== -->
+    <section id="menu-screen" class="screen screen--active" aria-label="Main Menu">
+      <div class="menu-card">
+        <header class="brand">
+          <div class="brand__badge">ARCADE EDITION</div>
+          <h1 class="brand__title">
+            <span class="neon-x">X</span>
+            <span class="brand__dash">-</span>
+            <span class="neon-o">O</span>
+          </h1>
+          <p class="brand__subtitle">TIC-TAC-TOE</p>
+        </header>
+
+        <div class="menu-section">
+          <div class="menu-section__header">
+            <span class="menu-label">1 PLAYER (VS AI)</span>
+            <span class="menu-hint">Select Difficulty</span>
+          </div>
+
+          <!-- Difficulty Pills -->
+          <div class="difficulty-pills" role="radiogroup" aria-label="AI Difficulty">
+            <button type="button" class="pill" data-difficulty="easy" role="radio" aria-checked="false">
+              Easy
+            </button>
+            <button type="button" class="pill pill--active" data-difficulty="medium" role="radio" aria-checked="true">
+              Medium
+            </button>
+            <button type="button" class="pill" data-difficulty="hard" role="radio" aria-checked="false">
+              Hard
+            </button>
+          </div>
+
+          <button type="button" id="btn-start-1p" class="btn btn--primary btn--glow-cyan">
+            <span class="btn__icon" aria-hidden="true">⚡</span>
+            <span>1 Player (vs AI)</span>
+          </button>
+        </div>
+
+        <div class="menu-divider" aria-hidden="true">
+          <span>OR</span>
+        </div>
+
+        <div class="menu-section">
+          <button type="button" id="btn-start-2p" class="btn btn--secondary btn--glow-magenta">
+            <span class="btn__icon" aria-hidden="true">⚔️</span>
+            <span>2 Players (Pass &amp; Play)</span>
+          </button>
+        </div>
+
+        <footer class="menu-footer">
+          <button type="button" id="btn-menu-mute" class="icon-pill" aria-label="Toggle Sound" aria-pressed="false">
+            <span class="sound-icon" aria-hidden="true">🔊</span>
+            <span class="sound-label">Sound On</span>
+          </button>
+        </footer>
+      </div>
+    </section>
+
+    <!-- ==================== GAME VIEW ==================== -->
+    <section id="game-screen" class="screen" aria-label="Game Board" hidden>
+      <!-- Top Bar: Back, Scoreboard, Sound Toggle -->
+      <header class="top-bar">
+        <button type="button" id="btn-back-menu" class="top-btn" aria-label="Back to Menu" title="Back to Menu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5" />
+            <path d="M12 19l-7-7 7-7" />
+          </svg>
+          <span class="top-btn__text">Menu</span>
+        </button>
+
+        <div class="scoreboard" aria-label="Scoreboard">
+          <div class="score-chip score-chip--x" id="score-box-x">
+            <span class="score-chip__label" id="label-player-x">PLAYER X</span>
+            <span class="score-chip__value" id="score-x">0</span>
+          </div>
+          <div class="score-chip score-chip--draw">
+            <span class="score-chip__label">DRAWS</span>
+            <span class="score-chip__value" id="score-draws">0</span>
+          </div>
+          <div class="score-chip score-chip--o" id="score-box-o">
+            <span class="score-chip__label" id="label-player-o">AI (O)</span>
+            <span class="score-chip__value" id="score-o">0</span>
+          </div>
+        </div>
+
+        <button type="button" id="btn-game-mute" class="top-btn top-btn--icon" aria-label="Toggle Sound" aria-pressed="false" title="Mute / Unmute">
+          <span class="sound-icon" aria-hidden="true">🔊</span>
+        </button>
+      </header>
+
+      <!-- Turn Indicator & Mode Badge -->
+      <div class="status-strip">
+        <div class="mode-badge" id="mode-badge">VS AI • MEDIUM</div>
+        <div class="turn-indicator" id="turn-indicator" aria-live="polite">
+          <span class="turn-dot turn-dot--x" id="turn-dot"></span>
+          <span id="turn-text">Player X's Turn</span>
+        </div>
+      </div>
+
+      <!-- 3x3 Game Board + Animated Winning SVG Line -->
+      <div class="board-stage">
+        <div class="board-wrapper">
+          <div class="board" id="board" role="grid" aria-label="Tic-Tac-Toe 3 by 3 grid">
+            <!-- Cells generated or statically declared for instant paint & accessibility -->
+            <button type="button" class="cell" data-index="0" role="gridcell" aria-label="Row 1, Column 1, empty"></button>
+            <button type="button" class="cell" data-index="1" role="gridcell" aria-label="Row 1, Column 2, empty"></button>
+            <button type="button" class="cell" data-index="2" role="gridcell" aria-label="Row 1, Column 3, empty"></button>
+            <button type="button" class="cell" data-index="3" role="gridcell" aria-label="Row 2, Column 1, empty"></button>
+            <button type="button" class="cell" data-index="4" role="gridcell" aria-label="Row 2, Column 2, empty"></button>
+            <button type="button" class="cell" data-index="5" role="gridcell" aria-label="Row 2, Column 3, empty"></button>
+            <button type="button" class="cell" data-index="6" role="gridcell" aria-label="Row 3, Column 1, empty"></button>
+            <button type="button" class="cell" data-index="7" role="gridcell" aria-label="Row 3, Column 2, empty"></button>
+            <button type="button" class="cell" data-index="8" role="gridcell" aria-label="Row 3, Column 3, empty"></button>
+          </div>
+
+          <!-- Glowing SVG Winning Strike Line -->
+          <svg class="win-line-svg" viewBox="0 0 300 300" aria-hidden="true">
+            <defs>
+              <filter id="neon-glow" x="-30%" y="-30%" width="160%" height="160%">
+                <feGaussianBlur stdDeviation="4" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+            <line id="win-line" class="win-line" x1="0" y1="0" x2="0" y2="0" filter="url(#neon-glow)" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- Quick In-Game Actions -->
+      <footer class="bottom-controls">
+        <button type="button" id="btn-undo-ingame" class="ctrl-btn" disabled>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7v6h6" />
+            <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13" />
+          </svg>
+          <span>Undo</span>
+        </button>
+        <button type="button" id="btn-restart-ingame" class="ctrl-btn">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 2v6h-6" />
+            <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+            <path d="M3 22v-6h6" />
+            <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+          </svg>
+          <span>New Round</span>
+        </button>
+      </footer>
+    </section>
+
+    <!-- ==================== END-OF-ROUND MODAL ==================== -->
+    <div id="result-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <div class="modal-card">
+        <div class="modal-badge" id="modal-badge">ROUND COMPLETE</div>
+        <div class="modal-symbol" id="modal-symbol" aria-hidden="true">X</div>
+        <h2 class="modal-title" id="modal-title">Player X Wins!</h2>
+        <p class="modal-subtitle" id="modal-subtitle">Clean 3-in-a-row victory.</p>
+
+        <div class="modal-actions">
+          <button type="button" id="btn-play-again" class="btn btn--primary btn--glow-cyan">
+            Play Again
+          </button>
+          <button type="button" id="btn-modal-undo" class="btn btn--ghost">
+            Undo Move
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Playgama Bridge SDK & Modular Game Scripts -->
+  <script src="https://bridge.playgama.com/v1/stable/playgama-bridge.js" defer></script>
+  <script src="sound.js" defer></script>
+  <script src="ai.js" defer></script>
+  <script src="game.js" defer></script>
+</body>
+</html>
